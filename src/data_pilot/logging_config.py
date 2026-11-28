@@ -11,18 +11,38 @@ def get_request_id() -> str:
     return request_id_context.get()
 
 
+class RequestIdFilter(logging.Filter):
+    """Adiciona automaticamente o request_id aos registros de log."""
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        record.request_id = get_request_id()
+        return True
+
+
 def configure_logging() -> None:
-    """Configura o logging sem adicionar handlers duplicados."""
+    """Configura o logging sem adicionar handlers ou filtros duplicados."""
+
     root_logger = logging.getLogger()
     root_logger.setLevel(logging.INFO)
 
-    # Respeita handlers já configurados pelo Streamlit ou pelo ambiente.
     if not root_logger.handlers:
         handler = logging.StreamHandler()
         handler.setFormatter(
             logging.Formatter(
-                fmt="%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+                fmt=(
+                    "%(asctime)s | %(levelname)s | %(name)s | "
+                    "request_id=%(request_id)s | %(message)s"
+                ),
                 datefmt="%Y-%m-%d %H:%M:%S",
             )
         )
         root_logger.addHandler(handler)
+
+    for handler in root_logger.handlers:
+        has_request_id_filter = any(
+            isinstance(log_filter, RequestIdFilter)
+            for log_filter in handler.filters
+        )
+
+        if not has_request_id_filter:
+            handler.addFilter(RequestIdFilter())
