@@ -272,14 +272,44 @@ class DataPilotAgent:
                 {"role": "user", "content": message},
             ]
 
-            first_response = client.chat.completions.create(
-                model=self.cfg.openrouter_model,
-                messages=messages,
-                tools=self.tools,
-                tool_choice="required" if must_use_tools else "auto",
-                temperature=0,
+            request_id = request_id_context.get()
+            stage = "ai_initial_call"
+            start_time = time.perf_counter()
+
+            logger.info(
+                "Chamada ao serviço de IA iniciada | request_id=%s | stage=%s",
+                request_id,
+                stage,
             )
 
+            try:
+                first_response = client.chat.completions.create(
+                    model=self.cfg.openrouter_model,
+                    messages=messages,
+                    tools=self.tools,
+                    tool_choice="required" if must_use_tools else "auto",
+                    temperature=0,
+                )
+            except Exception as exc:
+                duration_ms = (time.perf_counter() - start_time) * 1000
+                logger.error(
+                    "Falha na chamada ao serviço de IA | request_id=%s | "
+                    "stage=%s | duration_ms=%.2f | error_type=%s",
+                    request_id,
+                    stage,
+                    duration_ms,
+                    type(exc).__name__,
+                )
+                raise
+            else:
+                duration_ms = (time.perf_counter() - start_time) * 1000
+                logger.info(
+                    "Chamada ao serviço de IA concluída | request_id=%s | "
+                    "stage=%s | duration_ms=%.2f",
+                    request_id,
+                    stage,
+                    duration_ms,
+                )
             assistant_msg = extract_response_message(first_response)
 
             tool_calls = getattr(assistant_msg, "tool_calls", None) or []
@@ -371,11 +401,41 @@ class DataPilotAgent:
                     }
                 )
 
-            second_response = client.chat.completions.create(
-                model=self.cfg.openrouter_model,
-                messages=messages,
-                temperature=0,
+            stage = "ai_final_call"
+            start_time = time.perf_counter()
+
+            logger.info(
+                "Chamada ao serviço de IA iniciada | request_id=%s | stage=%s",
+                request_id,
+                stage,
             )
+
+            try:
+                second_response = client.chat.completions.create(
+                    model=self.cfg.openrouter_model,
+                    messages=messages,
+                    temperature=0,
+                )
+            except Exception as exc:
+                duration_ms = (time.perf_counter() - start_time) * 1000
+                logger.error(
+                    "Falha na chamada ao serviço de IA | request_id=%s | "
+                    "stage=%s | duration_ms=%.2f | error_type=%s",
+                    request_id,
+                    stage,
+                    duration_ms,
+                    type(exc).__name__,
+                )
+                raise
+            else:
+                duration_ms = (time.perf_counter() - start_time) * 1000
+                logger.info(
+                    "Chamada ao serviço de IA concluída | request_id=%s | "
+                    "stage=%s | duration_ms=%.2f",
+                    request_id,
+                    stage,
+                    duration_ms,
+                )
 
             second_assistant_msg = extract_response_message(second_response)
 

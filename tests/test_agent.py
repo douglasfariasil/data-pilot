@@ -144,6 +144,11 @@ def test_agent_requires_tool_for_quantitative_question(
     assert "Execução de ferramenta iniciada" in caplog.text
     assert "Execução de ferramenta concluída" in caplog.text
     assert "Consulta encerrada" in caplog.text or "Consulta finalizada" in caplog.text
+    assert "stage=ai_initial_call" in caplog.text
+    assert "stage=ai_final_call" in caplog.text
+    assert caplog.text.count("Chamada ao serviço de IA iniciada") == 2
+    assert caplog.text.count("Chamada ao serviço de IA concluída") == 2
+    assert caplog.text.count("duration_ms=") >= 3
 
     # O contexto deve ser restaurado após a consulta.
     assert get_request_id() == "-"
@@ -931,6 +936,9 @@ def test_agent_does_not_expose_exception_message_in_logs(
     assert "error_type=RuntimeError" in caplog.text
     assert secret_message not in caplog.text
     assert "request_id=" in caplog.text
+    assert "stage=ai_initial_call" in caplog.text
+    assert "Falha na chamada ao serviço de IA" in caplog.text
+    assert "duration_ms=" in caplog.text
     assert get_request_id() == "-"
 
 
