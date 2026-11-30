@@ -79,8 +79,7 @@ def test_chat_view_trata_excecao_inesperada(
     resposta = streamlit_mock.session_state["chat_messages"][-1]["content"]
 
     assert resposta == (
-        "Ocorreu um erro inesperado ao processar sua pergunta. "
-        "Tente novamente em instantes."
+        "Ocorreu um erro inesperado ao processar sua pergunta. Tente novamente em instantes."
     )
 
     logger_mock.error.assert_called_once()
@@ -89,3 +88,20 @@ def test_chat_view_trata_excecao_inesperada(
 
     assert "RuntimeError" in dados_log
     assert "informação interna sensível" not in dados_log
+
+
+def test_chat_view_desabilita_entrada_sem_api_key(monkeypatch):
+    streamlit_mock = configurar_streamlit(monkeypatch)
+
+    monkeypatch.setattr(
+        chat_view,
+        "settings",
+        SimpleNamespace(openrouter_api_key=""),
+    )
+
+    chat_view.render_chat_view(pd.DataFrame())
+
+    streamlit_mock.chat_input.assert_called_once_with(
+        "Ex.: Qual foi a receita total de pedidos concluídos?",
+        disabled=True,
+    )

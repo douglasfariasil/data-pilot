@@ -39,7 +39,11 @@ def render_chat_view(df: pd.DataFrame) -> None:
         with st.chat_message(msg["role"]):
             st.markdown(msg["content"])
 
-    user_prompt = st.chat_input("Ex.: Qual foi a receita total de pedidos concluídos?")
+    user_prompt = st.chat_input(
+        "Ex.: Qual foi a receita total de pedidos concluídos?",
+        disabled=not bool(settings.openrouter_api_key),
+    )
+
     if not user_prompt:
         return
 
@@ -54,8 +58,7 @@ def render_chat_view(df: pd.DataFrame) -> None:
                 answer = agent.ask(user_prompt)
             except Exception as exc:
                 logger.error(
-                    "Falha inesperada na interface do chat | "
-                    "request_id=%s | error_type=%s",
+                    "Falha inesperada na interface do chat | request_id=%s | error_type=%s",
                     get_request_id(),
                     type(exc).__name__,
                 )
