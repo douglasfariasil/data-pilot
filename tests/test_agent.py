@@ -1043,3 +1043,25 @@ def test_agent_rejects_additional_tool_calls_in_final_response(
     )
 
     assert len(client.chat.completions.calls) == 2
+
+
+def test_agent_logs_unexpected_failure_and_restores_request_id(
+    agent: DataPilotAgent,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def raise_unexpected_error(message: str) -> str:
+        raise RuntimeError("erro-interno-confidencial")
+
+    monkeypatch.setattr(agent, "_ask", raise_unexpected_error)
+
+    with caplog.at_level(logging.INFO):
+        with pytest.raises(RuntimeError):
+            agent.ask("mensagem de teste")
+
+    assert "Consulta iniciada" in caplog.text
+    assert "Falha inesperada" in caplog.text
+    assert "error_type=RuntimeError" in caplog.text
+    assert "duration_ms=" in caplog.text
+    assert "erro-interno-confidencial" not in caplog.text
+    assert get_request_id() == "-"
