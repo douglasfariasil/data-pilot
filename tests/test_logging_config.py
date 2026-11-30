@@ -89,3 +89,29 @@ def test_configure_logging_adds_filter_to_existing_handler(monkeypatch):
     ]
 
     assert len(filters) == 1
+
+
+def test_request_id_filter_adds_context_to_log_record():
+    import logging
+
+    from data_pilot.logging_config import RequestIdFilter, request_id_context
+
+    token = request_id_context.set("test1234")
+
+    try:
+        record = logging.LogRecord(
+            name="data_pilot",
+            level=logging.INFO,
+            pathname=__file__,
+            lineno=1,
+            msg="Teste de logging",
+            args=(),
+            exc_info=None,
+        )
+
+        log_filter = RequestIdFilter()
+
+        assert log_filter.filter(record) is True
+        assert record.request_id == "test1234"
+    finally:
+        request_id_context.reset(token)
