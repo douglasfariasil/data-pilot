@@ -184,11 +184,15 @@ def serialize_tool_result(result: dict) -> str:
 class DataPilotAgent:
     """Agente que usa tool calling via OpenRouter mantendo o cálculo em Python."""
 
+
     def __init__(self, df: pd.DataFrame, cfg: Settings = settings) -> None:
         self.df = df
         self.cfg = cfg
         self.tools = get_tool_definitions()
         self.registry = build_tool_registry(df)
+        self.last_status = "not_started"
+        self.last_request_id = "-"
+
 
     def _build_client(self) -> OpenAI:
         if not self.cfg.openrouter_api_key:
@@ -211,6 +215,8 @@ class DataPilotAgent:
         """Processa uma pergunta com identificação e medição de duração."""
 
         request_id = uuid.uuid4().hex[:8]
+        self.last_request_id = request_id
+
         token = request_id_context.set(request_id)
         start_time = time.perf_counter()
 
@@ -222,14 +228,16 @@ class DataPilotAgent:
             duration_ms = (time.perf_counter() - start_time) * 1000
 
             logger.info(
-                "Consulta finalizada | request_id=%s | duration_ms=%.2f",
+                "Consulta finalizada | request_id=%s | status=%s | duration_ms=%.2f",
                 request_id,
+                self.last_status,
                 duration_ms,
             )
 
             return answer
 
         except Exception as exc:
+            self.last_status = "failure"
             duration_ms = (time.perf_counter() - start_time) * 1000
 
             logger.error(
@@ -246,7 +254,10 @@ class DataPilotAgent:
     def _ask(self, user_message: str) -> str:
         """Processa perguntas, exigindo ferramentas para consultas quantitativas."""
 
+        self.last_status = "failure"
+
         if not user_message or not user_message.strip():
+            self.last_status = "rejected"
             return "Digite uma pergunta sobre as vendas para eu consultar as métricas."
 
         message = user_message.strip()
@@ -256,6 +267,7 @@ class DataPilotAgent:
                 "Mensagem rejeitada por exceder o limite de %s caracteres.",
                 MAX_MESSAGE_LENGTH,
             )
+            self.last_status = "rejected"
             return (
                 f"Sua pergunta ultrapassou o limite de "
                 f"{MAX_MESSAGE_LENGTH} caracteres. "
@@ -318,6 +330,7 @@ class DataPilotAgent:
 
             if validation_error:
                 logger.warning("Chamada de ferramenta rejeitada: %s", validation_error)
+                self.last_status = "rejected"
                 return validation_error
 
             for tc in tool_calls:
@@ -341,10 +354,11 @@ class DataPilotAgent:
                         "Tente novamente."
                     )
 
-                return (
-                    assistant_msg.content
-                    or "Não consegui identificar uma consulta para realizar agora."
-                )
+                if isinstance(assistant_msg.content, str) and assistant_msg.content.strip():
+                    self.last_status = "success"
+                    return assistant_msg.content.strip()
+
+                return "Não consegui identificar uma consulta para realizar agora."
 
             messages.append(
                 {
@@ -454,6 +468,7 @@ class DataPilotAgent:
                 )
                 return "Não consegui identificar uma resposta válida do serviço de IA."
 
+            self.last_status = "success"
             return final_content.strip()
 
         except openai.APITimeoutError as exc:

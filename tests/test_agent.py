@@ -696,6 +696,7 @@ def test_agent_rejects_message_above_maximum_length(
 
     assert "ultrapassou o limite" in result
     assert len(client.chat.completions.calls) == 0
+    assert agent.last_status == "rejected"
 
 
 def test_agent_rejects_extremely_large_message(
@@ -903,6 +904,8 @@ def test_agent_logs_request_id_and_duration(
     assert "Consulta iniciada" in caplog.text
     assert "duration_ms=" in caplog.text
     assert "mensagem-confidencial" not in caplog.text
+    assert agent.last_status == "success"
+    assert "status=success" in caplog.text
     assert get_request_id() == "-"
 
 
@@ -1064,4 +1067,5 @@ def test_agent_logs_unexpected_failure_and_restores_request_id(
     assert "error_type=RuntimeError" in caplog.text
     assert "duration_ms=" in caplog.text
     assert "erro-interno-confidencial" not in caplog.text
+    assert agent.last_status == "failure"
     assert get_request_id() == "-"

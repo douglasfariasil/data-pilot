@@ -5,7 +5,6 @@ import streamlit as st
 
 from data_pilot.config import settings
 from data_pilot.llm_agent import DataPilotAgent
-from data_pilot.logging_config import get_request_id
 
 logger = logging.getLogger(__name__)
 
@@ -53,13 +52,16 @@ def render_chat_view(df: pd.DataFrame) -> None:
 
     with st.chat_message("assistant"):
         with st.spinner("Consultando métricas e gerando resposta..."):
+            agent: DataPilotAgent | None = None
+
             try:
                 agent = DataPilotAgent(df=df)
                 answer = agent.ask(user_prompt)
+
             except Exception as exc:
                 logger.error(
                     "Falha inesperada na interface do chat | request_id=%s | error_type=%s",
-                    get_request_id(),
+                    agent.last_request_id if agent is not None else "-",
                     type(exc).__name__,
                 )
                 answer = (
