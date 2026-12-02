@@ -339,6 +339,7 @@ class DataPilotAgent:
                         "O modelo solicitou uma ferramenta desconhecida: %s.",
                         tc.function.name,
                     )
+                    self.last_status = "rejected"
                     return (
                         "Não foi possível realizar a consulta solicitada. "
                         "Tente reformular sua pergunta."

@@ -184,6 +184,7 @@ def test_agent_does_not_answer_quantitative_question_without_tool(
 
     assert "Não foi possível consultar" in answer
     assert "999.999" not in answer
+    assert agent.last_status == "failure"
 
 
 def test_agent_allows_general_question_without_tool(
@@ -232,6 +233,7 @@ def test_agent_stops_when_tool_returns_error(
 
     assert "Não foi possível consultar" in answer
     assert len(client.chat.completions.calls) == 1
+    assert agent.last_status == "failure"
 
 
 def test_agent_handles_missing_api_key(
@@ -412,6 +414,7 @@ def test_agent_handles_specific_api_errors(
     assert expected_message in answer
     assert "Erro simulado do serviço" not in answer
     assert create.call_count == 1
+    assert agent.last_status == "failure"
 
 
 def test_agent_rejects_more_than_three_tool_calls(
@@ -471,6 +474,7 @@ def test_agent_rejects_unknown_tool(
 
     assert "Não foi possível realizar a consulta" in answer
     assert len(client.chat.completions.calls) == 1
+    assert agent.last_status == "rejected"
 
 
 def test_agent_rejects_duplicate_tool_calls(
@@ -862,6 +866,7 @@ def test_agent_stops_when_tool_result_exceeds_limit(
 
     assert "ultrapassou o limite permitido" in answer
     assert len(client.chat.completions.calls) == 1
+    assert agent.last_status == "failure"
 
 
 def test_validate_tool_calls_rejects_oversized_arguments() -> None:
@@ -972,6 +977,7 @@ def test_agent_handles_empty_final_response(
     assert answer == (
         "Não consegui identificar uma resposta válida do serviço de IA."
     )
+    assert agent.last_status == "failure"
 
 
 def test_agent_rejects_non_string_final_response(
@@ -1004,6 +1010,7 @@ def test_agent_rejects_non_string_final_response(
     assert answer == (
         "Não consegui identificar uma resposta válida do serviço de IA."
     )
+    assert agent.last_status == "failure"
 
 
 def test_agent_rejects_additional_tool_calls_in_final_response(
@@ -1046,6 +1053,7 @@ def test_agent_rejects_additional_tool_calls_in_final_response(
     )
 
     assert len(client.chat.completions.calls) == 2
+    assert agent.last_status == "failure"
 
 
 def test_agent_logs_unexpected_failure_and_restores_request_id(
