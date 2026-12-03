@@ -157,10 +157,7 @@ def test_agent_requires_tool_for_quantitative_question(
     assert first_call["tool_choice"] == "required"
 
     second_call = client.chat.completions.calls[1]
-    tool_messages = [
-        message for message in second_call["messages"]
-        if message["role"] == "tool"
-    ]
+    tool_messages = [message for message in second_call["messages"] if message["role"] == "tool"]
 
     assert len(tool_messages) == 1
     assert '"total_revenue": 100.0' in tool_messages[0]["content"]
@@ -248,6 +245,7 @@ def test_agent_handles_missing_api_key(
 
     assert "Não foi possível concluir sua consulta" in answer
     assert "OPENROUTER_API_KEY" not in answer
+
 
 @pytest.mark.parametrize(
     ("config_overrides", "expected_error"),
@@ -962,21 +960,15 @@ def test_agent_handles_empty_final_response(
         ),
     )
 
-    first_response = make_response(
-        SimpleNamespace(content=None, tool_calls=[tool_call])
-    )
-    second_response = make_response(
-        SimpleNamespace(content="   ", tool_calls=None)
-    )
+    first_response = make_response(SimpleNamespace(content=None, tool_calls=[tool_call]))
+    second_response = make_response(SimpleNamespace(content="   ", tool_calls=None))
 
     client = FakeClient([first_response, second_response])
     monkeypatch.setattr(agent, "_build_client", lambda: client)
 
     answer = agent.ask("Qual foi o faturamento?")
 
-    assert answer == (
-        "Não consegui identificar uma resposta válida do serviço de IA."
-    )
+    assert answer == ("Não consegui identificar uma resposta válida do serviço de IA.")
     assert agent.last_status == "failure"
 
 
@@ -992,9 +984,7 @@ def test_agent_rejects_non_string_final_response(
         ),
     )
 
-    first_response = make_response(
-        SimpleNamespace(content=None, tool_calls=[tool_call])
-    )
+    first_response = make_response(SimpleNamespace(content=None, tool_calls=[tool_call]))
     second_response = make_response(
         SimpleNamespace(
             content=["Resposta inesperada"],
@@ -1007,9 +997,7 @@ def test_agent_rejects_non_string_final_response(
 
     answer = agent.ask("Qual foi o faturamento?")
 
-    assert answer == (
-        "Não consegui identificar uma resposta válida do serviço de IA."
-    )
+    assert answer == ("Não consegui identificar uma resposta válida do serviço de IA.")
     assert agent.last_status == "failure"
 
 
@@ -1033,9 +1021,7 @@ def test_agent_rejects_additional_tool_calls_in_final_response(
         ),
     )
 
-    first_response = make_response(
-        SimpleNamespace(content=None, tool_calls=[first_tool_call])
-    )
+    first_response = make_response(SimpleNamespace(content=None, tool_calls=[first_tool_call]))
     second_response = make_response(
         SimpleNamespace(
             content=None,
@@ -1048,9 +1034,7 @@ def test_agent_rejects_additional_tool_calls_in_final_response(
 
     answer = agent.ask("Qual foi o faturamento?")
 
-    assert answer == (
-        "Não consegui identificar uma resposta válida do serviço de IA."
-    )
+    assert answer == ("Não consegui identificar uma resposta válida do serviço de IA.")
 
     assert len(client.chat.completions.calls) == 2
     assert agent.last_status == "failure"

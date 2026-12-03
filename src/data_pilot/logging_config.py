@@ -40,8 +40,7 @@ def configure_logging() -> None:
 
     for handler in root_logger.handlers:
         has_request_id_filter = any(
-            isinstance(log_filter, RequestIdFilter)
-            for log_filter in handler.filters
+            isinstance(log_filter, RequestIdFilter) for log_filter in handler.filters
         )
 
         if not has_request_id_filter:

@@ -262,8 +262,7 @@ def execute_tool_call(
         duration_ms = (time.perf_counter() - start_time) * 1000
 
         logger.info(
-            "Execução de ferramenta concluída | request_id=%s | tool=%s | "
-            "duration_ms=%.2f",
+            "Execução de ferramenta concluída | request_id=%s | tool=%s | duration_ms=%.2f",
             request_id,
             tool_name,
             duration_ms,
@@ -275,8 +274,7 @@ def execute_tool_call(
         duration_ms = (time.perf_counter() - start_time) * 1000
 
         logger.error(
-            "Falha na ferramenta | request_id=%s | tool=%s | "
-            "duration_ms=%.2f | error_type=%s",
+            "Falha na ferramenta | request_id=%s | tool=%s | duration_ms=%.2f | error_type=%s",
             request_id,
             tool_name,
             duration_ms,

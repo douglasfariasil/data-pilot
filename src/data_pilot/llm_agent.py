@@ -184,7 +184,6 @@ def serialize_tool_result(result: dict) -> str:
 class DataPilotAgent:
     """Agente que usa tool calling via OpenRouter mantendo o cálculo em Python."""
 
-
     def __init__(self, df: pd.DataFrame, cfg: Settings = settings) -> None:
         self.df = df
         self.cfg = cfg
@@ -192,7 +191,6 @@ class DataPilotAgent:
         self.registry = build_tool_registry(df)
         self.last_status = "not_started"
         self.last_request_id = "-"
-
 
     def _build_client(self) -> OpenAI:
         if not self.cfg.openrouter_api_key:
@@ -464,9 +462,7 @@ class DataPilotAgent:
                 return "Não consegui identificar uma resposta válida do serviço de IA."
 
             if not isinstance(final_content, str) or not final_content.strip():
-                logger.warning(
-                    "O serviço de IA retornou uma resposta final vazia ou inválida."
-                )
+                logger.warning("O serviço de IA retornou uma resposta final vazia ou inválida.")
                 return "Não consegui identificar uma resposta válida do serviço de IA."
 
             self.last_status = "success"
