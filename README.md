@@ -1,180 +1,402 @@
 # Data Pilot — Análise Inteligente de Dados com Agentes de IA
 
-Aplicação em Python que combina um painel interativo de vendas (**Streamlit** + **Plotly**) com um assistente conversacional em português conectado ao **OpenRouter** via *tool calling*.
+O **Data Pilot** é uma aplicação de análise de vendas que combina processamento de dados em Python, visualização interativa e um agente de IA capaz de responder perguntas em linguagem natural.
 
-O projeto segue o princípio **"o Python calcula, a IA só explica"**: todas as métricas são processadas de forma determinística com `pandas` sobre pedidos concluídos, enquanto o modelo de linguagem apenas decide qual função chamar e traduz o retorno em uma resposta clara.
+O projeto utiliza dados do conjunto público de e-commerce brasileiro da Olist para transformar registros de pedidos e itens em indicadores de negócio consultáveis por meio de um dashboard ou de uma interface conversacional.
+
+> **Princípio arquitetural:** o Python calcula; a IA interpreta e explica. Os resultados numéricos são obtidos por ferramentas determinísticas, e não estimados pelo modelo de linguagem.
 
 ---
+
+## Objetivos do projeto
+
+O Data Pilot foi desenvolvido para demonstrar, em um único projeto, conceitos de:
+
+- Engenharia e preparação de dados.
+- Análise de dados com Python e Pandas.
+- Construção de dashboards interativos.
+- Integração de modelos de linguagem por API.
+- Agentes de IA com chamadas de ferramentas (*tool calling*).
+- Separação de responsabilidades entre aplicação, dados e IA.
+- Testes automatizados e tratamento de erros.
+- Observabilidade com logs e identificação de solicitações.
 
 ## Funcionalidades
 
-- **Preparação e Padronização de Dados (`data_prep.py`)**:
-  - Leitura da base bruta (`data/raw/sales.csv`), conversão segura de datas, padronização de status, remoção de duplicatas e criação da coluna de receita (`revenue`).
-  - Persistência e leitura do dataset tratado (`data/processed/sales_clean.csv`) usando `;` como separador e `,` como separador decimal.
-- **Painel de Vendas (`dashboard.py`)**:
-  - Indicadores principais filtráveis por categoria: **Receita Total**, **Pedidos Concluídos**, **Ticket Médio**, **Clientes Únicos**, **Taxa de Cancelamento** e **Receita Média por Cliente**.
-  - Gráfico interativo de **Receita Mensal** construído com **Plotly**.
-- **Conversa com os Dados (`llm_agent.py` + `tools.py`)**:
-  - Integração com o OpenRouter (`openrouter/free`) utilizando chamada de ferramentas (*function/tool calling*).
-  - Garantia de consistência entre os números exibidos no painel e os valores respondidos no chat.
+### 1. Pipeline de dados
+
+O projeto transforma os arquivos de origem da Olist em uma base consolidada para análise.
+
+O processo contempla:
+
+- Leitura dos arquivos CSV de origem.
+- Validação de colunas necessárias.
+- Relacionamento entre pedidos, itens, clientes e produtos.
+- Tradução e normalização de categorias.
+- Padronização dos status dos pedidos.
+- Conversão de datas e valores.
+- Cálculo da receita por item.
+- Limpeza e preparação da base para análise.
+
+A preparação dos dados é implementada nos módulos `olist.py` e `data_prep.py`.
+
+### 2. Dashboard de vendas
+
+A interface apresenta indicadores calculados em Python e permite filtrar os resultados por categoria.
+
+Indicadores disponíveis:
+
+| Indicador | Descrição |
+|---|---|
+| Receita Total | Receita dos pedidos concluídos. |
+| Pedidos Concluídos | Quantidade de pedidos concluídos. |
+| Ticket Médio | Receita média por pedido concluído. |
+| Clientes Únicos | Quantidade de clientes distintos. |
+| Taxa de Cancelamento | Percentual de pedidos cancelados no recorte analisado. |
+| Receita Média por Cliente | Receita dividida pela quantidade de clientes únicos. |
+
+O dashboard também apresenta um gráfico de barras com a evolução mensal da receita dos pedidos concluídos.
+
+### 3. Chat com os dados
+
+O usuário pode fazer perguntas em português sobre os indicadores de vendas.
+
+O agente utiliza a API do OpenRouter para interpretar a solicitação e, quando necessário, acionar ferramentas que consultam as métricas calculadas em Python.
+
+Exemplos de perguntas:
+
+- Qual foi a receita total dos pedidos concluídos?
+- Quantos pedidos foram concluídos?
+- Qual é o ticket médio?
+- Quantos clientes únicos existem?
+- Qual foi a taxa de cancelamento?
+- Como evoluiu a receita mensal?
+
+A IA não deve inventar, estimar ou calcular valores de vendas. Quando a pergunta exige dados, o agente utiliza as ferramentas disponíveis e explica os resultados retornados.
+
+### 4. Ferramentas do agente
+
+O agente possui ferramentas específicas para consultar os indicadores:
+
+| Ferramenta | Responsabilidade |
+|---|---|
+| `get_total_revenue` | Consultar a receita total. |
+| `get_total_orders` | Consultar a quantidade de pedidos concluídos. |
+| `get_average_ticket` | Consultar o ticket médio. |
+| `get_unique_customers` | Consultar a quantidade de clientes únicos. |
+| `get_cancellation_rate` | Consultar a taxa de cancelamento. |
+| `get_monthly_revenue` | Consultar a receita mensal. |
+| `get_average_revenue_per_customer` | Consultar a receita média por cliente. |
+
+As ferramentas são implementadas em `tools.py`, enquanto a coordenação das chamadas ao modelo de linguagem fica em `llm_agent.py`.
+
+### 5. Observabilidade
+
+O processamento das solicitações possui mecanismos de observabilidade implementados com o módulo de logging do Python.
+
+Entre os recursos disponíveis estão:
+
+- Identificação de cada solicitação por `request_id`.
+- Correlação dos eventos relacionados à mesma solicitação.
+- Registro do status final do processamento.
+- Medição da duração total da consulta.
+- Medição individual das chamadas ao serviço de IA.
+- Identificação de falhas pelo tipo de exceção.
+- Mensagens de erro seguras para a interface.
+
+A implementação está documentada em [`docs/OBSERVABILITY.md`](docs/OBSERVABILITY.md).
 
 ---
 
-## Melhoria Implementada
+## Arquitetura
 
-Além do escopo base, foi adicionada uma nova métrica de negócio integrada de ponta a ponta (cálculo em `metrics.py`, card no `dashboard.py`, ferramenta registrada em `tools.py` e cobertura de testes automatizados):
+O projeto separa a preparação dos dados, o cálculo das métricas, a interação com o modelo de linguagem e a apresentação dos resultados.
 
-- **Receita Média por Cliente (`average_revenue_per_customer` / `get_average_revenue_per_customer`)**: calcula a receita média gerada por cada cliente único considerando apenas pedidos concluídos (com suporte a filtro por categoria).
+```mermaid
+flowchart TD
+    A["Arquivos originais da Olist"] --> B["olist.py"]
+    B --> C["Base de vendas bruta"]
+    C --> D["data_prep.py"]
+    D --> E["Base de vendas preparada"]
+
+    E --> F["Aplicação Streamlit"]
+
+    F --> G["Dashboard"]
+    F --> H["Chat com IA"]
+
+    G --> I["metrics.py"]
+
+    H --> J["DataPilotAgent"]
+    J <--> K["OpenRouter"]
+
+    J --> L["tools.py"]
+    L --> I
+    I --> L
+    L --> J
+    J --> H
+```
 
 ---
 
-## Ferramentas Disponíveis para o Agente
+### Separação de responsabilidades
 
-| Ferramenta | Descrição | Parâmetros |
-| :--- | :--- | :--- |
-| `get_total_revenue` | Retorna a receita total em reais de pedidos concluídos. | `category` *(opcional)* |
-| `get_total_orders` | Retorna a quantidade de pedidos concluídos. | `category` *(opcional)* |
-| `get_average_ticket` | Retorna o ticket médio (receita total / pedidos concluídos). | `category` *(opcional)* |
-| `get_unique_customers` | Retorna o total de clientes únicos em pedidos concluídos. | `category` *(opcional)* |
-| `get_cancellation_rate` | Retorna a taxa de cancelamento (%) sobre o total de pedidos. | `category` *(opcional)* |
-| `get_monthly_revenue` | Retorna a receita mensal agrupada (`YYYY-MM`) de pedidos concluídos. | `category` *(opcional)* |
-| `get_average_revenue_per_customer` | Retorna a receita média por cliente único em pedidos concluídos. | `category` *(opcional)* |
+| Componente | Responsabilidade |
+|---|---|
+| `app.py` | Inicialização e navegação da aplicação. |
+| `olist.py` | Consolidação dos arquivos de origem da Olist. |
+| `data_prep.py` | Limpeza, normalização e preparação dos dados. |
+| `metrics.py` | Cálculo dos indicadores de negócio. |
+| `tools.py` | Definição e execução das ferramentas de consulta. |
+| `llm_agent.py` | Integração com o modelo de linguagem e coordenação do agente. |
+| `config.py` | Configurações e variáveis de ambiente. |
+| `logging_config.py` | Configuração dos logs e correlação por solicitação. |
+| `ui/dashboard.py` | Interface visual e indicadores. |
+| `ui/chat_view.py` | Interface conversacional. |
 
 ---
 
-## Estrutura do Projeto
+## Tecnologias utilizadas
+
+| Tecnologia | Aplicação no projeto |
+|---|---|
+| Python 3.13+ | Linguagem principal. |
+| Pan![alt text](mermaid-diagram.png)das | Manipulação e análise de dados. |
+| Streamlit | Construção da interface web. |
+| Plotly | Visualizações interativas. |
+| OpenRouter | Acesso ao modelo de linguagem. |
+| OpenAI Python SDK | Comunicação com a API compatível com OpenAI. |
+| uv | Gerenciamento de dependências e ambiente Python. |
+| pytest | Testes automatizados. |
+| Ruff | Verificação e padronização do código. |
+| python-dotenv | Carregamento das variáveis de ambiente. |
+
+---
+
+## Estrutura do projeto
 
 ```text
 data-pilot/
 ├── .env.example
 ├── .gitignore
-├── pyproject.toml
-├── uv.lock
-├── README.md
 ├── AGENTS.md
 ├── app.py
-├── assets/
-│   ├── painel.png
-│   └── chat.png
-├── data/
-│   ├── raw/
-│   │   └── sales.csv
-│   └── processed/
-│       └── sales_clean.csv
+├── docs/
+│   └── OBSERVABILITY.md
+├── pyproject.toml
+├── README.md
 ├── src/
 │   └── data_pilot/
 │       ├── __init__.py
 │       ├── config.py
 │       ├── data_prep.py
-│       ├── metrics.py
-│       ├── tools.py
 │       ├── llm_agent.py
+│       ├── logging_config.py
+│       ├── metrics.py
+│       ├── olist.py
+│       ├── tools.py
 │       └── ui/
-│           ├── dashboard.py
-│           └── chat_view.py
-└── tests/
-    ├── test_data_prep.py
-    ├── test_metrics.py
-    └── test_tools.py
-
+│           ├── chat_view.py
+│           └── dashboard.py
+├── tests/
+│   ├── test_agent.py
+│   ├── test_chat_view.py
+│   ├── test_config.py
+│   ├── test_data_prep.py
+│   ├── test_logging_config.py
+│   ├── test_metrics.py
+│   └── test_tools.py
+└── uv.lock
 ```
 
-## Como Instalar, Configurar e Rodar
+Os arquivos de dados e as credenciais são mantidos localmente e não fazem parte do versionamento do projeto.
 
-1. Pré-requisitos
-Python 3.13+
+---
 
-uv instalado
+## Como executar o projeto
 
-Conta gratuita no OpenRouter para gerar sua chave de API
+### Pré-requisitos
 
-2. Instalação das dependências
+- Python 3.13 ou superior.
+- [uv](https://docs.astral.sh/uv/).
+- Uma conta no [OpenRouter](https://openrouter.ai/) e uma chave de API para utilizar o chat.
 
-git clone [https://github.com/douglasfariasil/data-pilot.git](https://github.com/douglasfariasil/data-pilot.git)
+### 1. Clonar o repositório
+
+```bash
+git clone https://github.com/douglasfariasil/data-pilot.git
 
 cd data-pilot
+```
 
+### 2. Instalar as dependências
+
+```bash
 uv sync
+```
 
-3. Configuração das variáveis de ambiente
+### 3. Configurar as variáveis de ambiente
 
-Copie o arquivo de exemplo e preencha sua chave do OpenRouter
+Copie o arquivo de exemplo:
 
+```bash
 cp .env.example .env
+```
 
-Edite o .env:
+Configure as variáveis no arquivo `.env`:
 
-OPENROUTER_API_KEY=
+```env
+OPENROUTER_API_KEY=sua_chave_de_api
 
-OPENROUTER_BASE_URL= [https://openrouter.ai/api/v1](https://openrouter.ai/api/v1)
+OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 
 OPENROUTER_MODEL=openrouter/free
+```
 
+Substitua `sua_chave_de_api` pela sua própria chave do OpenRouter.
 
-4. Executar a aplicação
+**Importante:** não compartilhe sua chave de API e não envie o arquivo `.env` para o GitHub.
 
+### 4. Preparar os dados
+
+O projeto utiliza arquivos do conjunto público de dados da Olist.
+
+A função `build_olist_sales()` recebe o diretório com os arquivos de origem e gera a base consolidada `sales.csv`.
+
+Os arquivos esperados são:
+
+```text
+olist_source/
+├── olist_orders_dataset.csv
+├── olist_order_items_dataset.csv
+├── olist_customers_dataset.csv
+├── olist_products_dataset.csv
+└── product_category_name_translation.csv
+```
+
+Com os arquivos disponíveis, execute a função de consolidação:
+
+```bash
+uv run python -c "from pathlib import Path; from data_pilot.olist import build_olist_sales; build_olist_sales(Path('data/raw/olist_source'), Path('data/raw/sales.csv'))"
+```
+
+A aplicação utiliza `data/raw/sales.csv` como origem e `data/processed/sales_clean.csv` como base preparada.
+
+O pipeline de preparação é executado pela aplicação quando necessário.
+
+### 5. Executar a aplicação
+
+```bash
 uv run streamlit run app.py
+```
 
-5. Executar os testes automatizados
+O Streamlit disponibilizará o endereço local para acessar o Data Pilot pelo navegador.
 
-uv run pytest
+### 6. Executar os testes
 
-# Evidências de Funcionamento
-Substitua os arquivos abaixo pelos prints reais da sua aplicação em execução antes de finalizar o repositório
+```bash
+uv run pytest -q
+```
 
-## Painel de Vendas
+### 7. Verificar a qualidade do código
 
-Conversa com os Dados
+```bash
+uv run ruff check .
+```
 
 ---
 
-### 2. Checklist Final Antes de Enviar o Link[cite: 1]
+## Testes e qualidade
 
-- **Base real preenchida**: Assim que colocar os dados reais no `data/raw/sales.csv`, rode o app e confira se os nomes das colunas (`order_id`, `customer_id`, `category`, `status`, `order_date`, `quantity`, `unit_price`) batem com o CSV real — ajustando apenas o mapeamento em `data_prep.py` se necessário.
-- **Prints reais em `assets/`**: Tire um print nítido do **Painel** (mostrando os cards e o gráfico Plotly) e um print do **Chat** respondendo uma pergunta (por exemplo, sobre a receita média por cliente ou receita total) e salve como `assets/painel.png` e `assets/chat.png`.
-- **Coerência de arquivos citados**: Garanta que todas as pastas e arquivos mencionados no `README.md` existam no repositório e não estejam vazios (por exemplo, se não for versionar `data/processed/sales_clean.csv`, remova-o da árvore do README ou adicione um `.gitkeep`).
-- **Segurança do `.env`**: Confirme com `git status` que o `.env` está ignorado e que apenas o `.env.example` será enviado.
-- **Números sincronizados**: Confira se o valor respondido no chat bate exatamente com o exibido nos cards do painel.
-- **Configuração do repositório no GitHub**:
-  - Repositório **público** na sua conta (`douglasfariasil`).
-  - Nome legível, em **minúsculas** e **sem acento** (ex.: `data-pilot`).
-  - Envie o link da raiz do repositório (ex.: `[https://github.com/douglasfariasil/data-pilot](https://github.com/douglasfariasil/data-pilot)`), e não de um arquivo interno.
+O projeto possui testes automatizados para os principais componentes:
 
-Assim que você colocar o `sales.csv` real, se quiser colar aqui as primeiras linhas ou os nomes das colunas dele, ajustamos o `data_prep.py` em segundos!
+- Agente de IA e tratamento de respostas.
+- Interface conversacional.
+- Configurações.
+- Preparação dos dados.
+- Configuração de logging.
+- Cálculo das métricas.
+- Definição e execução das ferramentas.
+
+A suíte de testes foi executada com **105 testes aprovados** na última validação documentada.
+
+Para repetir a validação no ambiente local:
+
+```bash
+uv run pytest -q
+uv run ruff check .
+git diff --check
+```
 
 ---
-# Arquitetura
-```
-                  DATA PILOT
-                         |
-              +----------+----------+
-              |                     |
-          DASHBOARD              AI AGENT
-              |                     |
-       Streamlit + Plotly      OpenRouter
-              |                     |
-              |                Tool Calling
-              |                     |
-              +----------+----------+
-                         |
-                  BUSINESS LOGIC
-                         |
-                  METRICS ENGINE
-                         |
-                  DATA PIPELINE
-                         |
-                  CSV / DATABASE
 
-```
+## Segurança e confiabilidade
 
-## Base de dados recomendada: Olist
+Algumas decisões de implementação procuram reduzir riscos durante o processamento:
 
-Repositório com os arquivos CSV da Olist
+- Credenciais armazenadas em variáveis de ambiente.
+- Arquivo `.env` excluído do versionamento.
+- Validação da estrutura das chamadas de ferramentas.
+- Limite de chamadas de ferramentas por solicitação.
+- Limites para o tamanho dos argumentos e resultados.
+- Timeout e tentativas configuradas na comunicação com a API.
+- Mensagens de erro controladas na interface.
+- Logs sem inclusão intencional de chaves de API, perguntas completas ou resultados integrais das ferramentas.
 
-- link da  arquivos CSV da Olist: [https://github.com/infobarbosa/dataset-olist](https://github.com/infobarbosa/dataset-olist)
+A IA não é utilizada como fonte direta dos indicadores: os valores são retornados pelas funções de métricas em Python.
 
-Conjunto de dados públicos de comércio eletrônico brasileiro por Olist
+---
 
-- Link da Dataset oficial da Olist no Kaggle: [https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce)
+## Limitações atuais
 
-A licença é CC BY-NC-SA 4.0: permite uso educacional e de pesquisa não comercial, exige atribuição e determina compartilhamento sob a mesma licença.
+O Data Pilot é um projeto de portfólio em evolução.
+
+Entre as limitações atuais estão:
+
+- A aplicação depende da disponibilidade do serviço de IA para utilizar o chat.
+- O dashboard depende dos arquivos locais de dados preparados.
+- A observabilidade é baseada em logs da aplicação.
+- Ainda não existe uma plataforma centralizada de logs.
+- Ainda não existem alertas automáticos ou dashboards dedicados de monitoramento.
+- Ainda não existe rastreamento distribuído entre serviços.
+
+Esses pontos representam possibilidades de evolução, não funcionalidades já implementadas.
+
+---
+
+## Fonte dos dados
+
+O projeto utiliza o conjunto **Brazilian E-Commerce Public Dataset by Olist**, disponibilizado publicamente no Kaggle.
+
+**Fonte:** [Brazilian E-Commerce Public Dataset by Olist — Kaggle](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce).
+
+O conjunto contém dados anonimizados de pedidos, clientes, produtos e itens de vendas do comércio eletrônico brasileiro.
+
+Os arquivos originais são utilizados para fins de estudo, desenvolvimento e demonstração de técnicas de engenharia, preparação, análise e visualização de dados.
+
+Os dados não são distribuídos junto com o código-fonte deste projeto. Consulte a página original do conjunto de dados para verificar os termos de uso, a licença e as condições de redistribuição.
+
+---
+
+## Próximas evoluções
+
+Possíveis melhorias para versões futuras:
+
+- Disponibilizar a aplicação por meio de deploy público.
+- Automatizar a preparação e atualização dos dados.
+- Ampliar os indicadores e análises exploratórias.
+- Adicionar monitoramento agregado de desempenho.
+- Avaliar a inclusão de uma API para disponibilizar as métricas.
+- Melhorar a experiência de uso e a documentação técnica.
+
+---
+
+## Autor
+
+**Douglas Faria da Silva**
+
+Projeto desenvolvido como parte da minha jornada de aprendizado em Python, análise de dados, engenharia de software e aplicações com inteligência artificial.
+
+- GitHub: https://github.com/douglasfariasil
+- Repositório: https://github.com/douglasfariasil/data-pilot
+
+---
