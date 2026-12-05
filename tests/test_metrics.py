@@ -122,3 +122,61 @@ def test_metrics_with_multiple_items_per_order() -> None:
     assert metrics.total_revenue(df, category="Livros") == 90.0
     assert metrics.total_orders(df, category="Livros") == 2
     assert metrics.cancellation_rate(df, category="Livros") == 0.0
+
+
+def test_average_ticket_by_category_uses_category_revenue() -> None:
+    df = pd.DataFrame(
+        {
+            "order_id": ["ORD-1", "ORD-1", "ORD-2"],
+            "customer_id": ["C1", "C1", "C2"],
+            "category": ["Eletronicos", "Livros", "Eletronicos"],
+            "status": ["completed", "completed", "completed"],
+            "revenue": [100.0, 50.0, 200.0],
+        }
+    )
+
+    # ORD-1 e ORD-2 contêm Eletrônicos.
+    # Receita da categoria: 100 + 200 = 300.
+    # Pedidos com a categoria: 2.
+    assert metrics.total_revenue(df, category="Eletronicos") == 300.0
+    assert metrics.total_orders(df, category="Eletronicos") == 2
+    assert metrics.average_ticket(df, category="Eletronicos") == 150.0
+
+    # O ticket médio geral considera a receita completa dos pedidos.
+    assert metrics.total_revenue(df) == 350.0
+    assert metrics.total_orders(df) == 2
+    assert metrics.average_ticket(df) == 175.0
+
+
+def test_cancellation_rate_counts_each_order_once_by_category() -> None:
+    df = pd.DataFrame(
+        {
+            "order_id": [
+                "ORD-1",
+                "ORD-1",
+                "ORD-2",
+                "ORD-2",
+                "ORD-3",
+            ],
+            "category": [
+                "Eletronicos",
+                "Livros",
+                "Eletronicos",
+                "Eletronicos",
+                "Livros",
+            ],
+            "status": [
+                "completed",
+                "completed",
+                "cancelled",
+                "cancelled",
+                "completed",
+            ],
+        }
+    )
+
+    # Dois pedidos contêm Eletrônicos; um deles foi cancelado.
+    assert metrics.cancellation_rate(df, category="Eletronicos") == 50.0
+
+    # Três pedidos distintos no total; um foi cancelado.
+    assert round(metrics.cancellation_rate(df), 2) == 33.33

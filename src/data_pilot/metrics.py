@@ -53,7 +53,7 @@ def total_orders(
     category: str | None = None,
     order_id_col: str = "order_id",
 ) -> int:
-    """Calcula a quantidade de pedidos concluídos (opcionalmente por categoria)."""
+    """Conta pedidos concluídos únicos, considerando o filtro de categoria quando informado."""
     filtered = _apply_category_filter(df, category=category)
     completed = filter_completed_orders(filtered)
     if completed.empty:
@@ -70,7 +70,12 @@ def average_ticket(
     revenue_col: str = "revenue",
     order_id_col: str = "order_id",
 ) -> float:
-    """Calcula o ticket médio (receita total / total de pedidos concluídos)."""
+    """Calcula a receita por pedido concluído.
+
+    Sem filtro de categoria, divide a receita total pelo número de pedidos concluídos.
+    Com filtro, considera apenas a receita da categoria e os pedidos concluídos
+    que possuem itens nessa categoria.
+    """
     orders_count = total_orders(df, category=category, order_id_col=order_id_col)
     if orders_count == 0:
         return 0.0
@@ -99,7 +104,11 @@ def average_revenue_per_customer(
     revenue_col: str = "revenue",
     customer_id_col: str = "customer_id",
 ) -> float:
-    """Calcula a receita média por cliente único em pedidos concluídos."""
+    """Calcula a receita média por cliente único em pedidos concluídos.
+
+    Quando há filtro de categoria, considera a receita e os clientes únicos
+    associados à categoria selecionada.
+    """
     customers_count = unique_customers(
         df,
         category=category,
@@ -118,7 +127,12 @@ def cancellation_rate(
     status_col: str = "status",
     order_id_col: str = "order_id",
 ) -> float:
-    """Calcula a taxa de cancelamento (%) em relação ao total de pedidos do recorte."""
+    """Calcula a porcentagem de pedidos cancelados no conjunto filtrado.
+
+    Cada pedido é contado uma única vez, mesmo que possua vários itens.
+    Com filtro de categoria, considera os pedidos que possuem itens nessa categoria.
+    Pressupõe que o status seja consistente entre os itens de um mesmo pedido.
+    """
     filtered = _apply_category_filter(df, category=category)
     if filtered.empty or status_col not in filtered.columns:
         return 0.0

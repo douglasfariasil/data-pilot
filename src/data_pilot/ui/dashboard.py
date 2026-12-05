@@ -36,6 +36,14 @@ def render_dashboard(df: pd.DataFrame, category_col: str = "category") -> None:
     selected_category = st.selectbox("Filtrar por categoria", options=categories, index=0)
     category_arg = None if selected_category == "Todas" else selected_category
 
+    if category_arg is None:
+        st.caption("Indicadores calculados considerando todos os pedidos da base.")
+    else:
+        st.caption(
+            f"Indicadores considerando os pedidos que possuem itens "
+            f"na categoria **{selected_category}**."
+        )
+
     rev = metrics.total_revenue(df, category=category_arg)
     orders = metrics.total_orders(df, category=category_arg)
     ticket = metrics.average_ticket(df, category=category_arg)
@@ -46,7 +54,11 @@ def render_dashboard(df: pd.DataFrame, category_col: str = "category") -> None:
     col1, col2, col3 = st.columns(3)
     col1.metric("Receita Total", _format_brl(rev))
     col2.metric("Pedidos Concluídos", f"{orders}")
-    col3.metric("Ticket Médio", _format_brl(ticket))
+    ticket_label = (
+        "Ticket Médio Geral" if category_arg is None else "Receita Média / Pedido na Categoria"
+    )
+
+    col3.metric(ticket_label, _format_brl(ticket))
 
     col4, col5, col6 = st.columns(3)
     col4.metric("Clientes Únicos", f"{customers}")
@@ -68,5 +80,9 @@ def render_dashboard(df: pd.DataFrame, category_col: str = "category") -> None:
         labels={"month": "Mês", "revenue": "Receita (R$)"},
         title=f"Receita por Mês — Categoria: {selected_category}",
     )
-    fig.update_layout(xaxis_type="category")
+    fig.update_layout(
+        xaxis_type="category",
+        yaxis_tickprefix="R$ ",
+        yaxis_tickformat=",.2f",
+    )
     st.plotly_chart(fig, use_container_width=True)
