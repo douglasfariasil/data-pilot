@@ -14,6 +14,7 @@ from data_pilot.llm_agent import (
     MAX_TOOL_ARGUMENT_BYTES,
     MAX_TOOL_RESULT_BYTES,
     DataPilotAgent,
+    format_tool_results,
     requires_data_tool,
     serialize_tool_result,
     validate_tool_calls,
@@ -132,7 +133,7 @@ def test_agent_requires_tool_for_quantitative_question(
     with caplog.at_level(logging.INFO):
         answer = agent.ask("Qual foi o faturamento?")
 
-    assert answer == "A receita total foi R$ 100,00."
+    assert answer == "A receita total foi de R$ 100,00."
 
     # O mesmo request_id deve aparecer no agente e na ferramenta.
     request_ids = re.findall(r"request_id=([a-f0-9]{8})", caplog.text)
@@ -161,6 +162,42 @@ def test_agent_requires_tool_for_quantitative_question(
 
     assert len(tool_messages) == 1
     assert '"total_revenue": 100.0' in tool_messages[0]["content"]
+
+
+def test_agent_does_not_trust_incorrect_numeric_response(
+    agent: DataPilotAgent,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    tool_call = SimpleNamespace(
+        id="call-1",
+        function=SimpleNamespace(
+            name="get_total_revenue",
+            arguments="{}",
+        ),
+    )
+
+    first_response = make_response(
+        SimpleNamespace(
+            content=None,
+            tool_calls=[tool_call],
+        )
+    )
+
+    second_response = make_response(
+        SimpleNamespace(
+            content="A receita total foi R$ 0,00.",
+            tool_calls=None,
+        )
+    )
+
+    client = FakeClient([first_response, second_response])
+    monkeypatch.setattr(agent, "_build_client", lambda: client)
+
+    answer = agent.ask("Qual foi o faturamento?")
+
+    assert "100,00" in answer
+    assert answer == "A receita total foi de R$ 100,00."
+    assert agent.last_status == "success"
 
 
 def test_agent_does_not_answer_quantitative_question_without_tool(
@@ -546,7 +583,11 @@ def test_agent_accepts_three_distinct_tool_calls(
 
     answer = agent.ask("Qual foi o faturamento?")
 
-    assert answer == "Consultei as três métricas."
+    assert answer == (
+        "A receita total foi de R$ 100,00.\n\n"
+        "O total de pedidos concluídos foi de 1.\n\n"
+        "O ticket médio foi de R$ 100,00."
+    )
     assert len(client.chat.completions.calls) == 2
 
     second_call_messages = client.chat.completions.calls[1]["messages"]
@@ -1061,3 +1102,66 @@ def test_agent_logs_unexpected_failure_and_restores_request_id(
     assert "erro-interno-confidencial" not in caplog.text
     assert agent.last_status == "failure"
     assert get_request_id() == "-"
+
+
+@pytest.mark.parametrize(
+    ("tool_name", "result", "expected"),
+    [
+        (
+            "get_total_revenue",
+            {"category": None, "total_revenue": 13221498.11},
+            "A receita total foi de R$ 13.221.498,11.",
+        ),
+        (
+            "get_total_orders",
+            {"category": None, "total_orders": 99441},
+            "O total de pedidos concluídos foi de 99.441.",
+        ),
+        (
+            "get_average_ticket",
+            {"category": "Livros", "average_ticket": 137.04},
+            "O ticket médio na categoria Livros foi de R$ 137,04.",
+        ),
+        (
+            "get_unique_customers",
+            {"category": None, "unique_customers": 93358},
+            "O total de clientes únicos foi de 93.358.",
+        ),
+        (
+            "get_average_revenue_per_customer",
+            {"category": None, "average_revenue_per_customer": 141.55},
+            "A receita média por cliente foi de R$ 141,55.",
+        ),
+        (
+            "get_cancellation_rate",
+            {"category": None, "cancellation_rate_pct": 0.63},
+            "A taxa de cancelamento foi de 0,63%.",
+        ),
+    ],
+)
+def test_format_tool_results(
+    tool_name: str,
+    result: dict,
+    expected: str,
+) -> None:
+    assert format_tool_results([(tool_name, result)]) == expected
+
+
+def test_format_tool_results_monthly_revenue() -> None:
+    results = [
+        (
+            "get_monthly_revenue",
+            {
+                "category": None,
+                "monthly_revenue": [
+                    {"month": "2026-01", "revenue": 200.0},
+                    {"month": "2026-02", "revenue": 400.0},
+                ],
+            },
+        )
+    ]
+
+    answer = format_tool_results(results)
+
+    assert "2026-01: R$ 200,00" in answer
+    assert "2026-02: R$ 400,00" in answer

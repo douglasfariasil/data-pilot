@@ -181,6 +181,58 @@ def serialize_tool_result(result: dict) -> str:
     return serialized
 
 
+def format_tool_results(results: list[tuple[str, dict]]) -> str:
+    """Formata resultados quantitativos usando exclusivamente valores das ferramentas."""
+
+    def format_currency(value: object) -> str:
+        return f"R$ {float(value):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    def format_integer(value: object) -> str:
+        return f"{int(value):,}".replace(",", ".")
+
+    responses = []
+
+    for tool_name, result in results:
+        category = result.get("category")
+        scope = f" na categoria {category}" if category else ""
+
+        if tool_name == "get_total_revenue":
+            value = format_currency(result["total_revenue"])
+            responses.append(f"A receita total{scope} foi de {value}.")
+
+        elif tool_name == "get_total_orders":
+            value = format_integer(result["total_orders"])
+            responses.append(f"O total de pedidos concluídos{scope} foi de {value}.")
+
+        elif tool_name == "get_average_ticket":
+            value = format_currency(result["average_ticket"])
+            responses.append(f"O ticket médio{scope} foi de {value}.")
+
+        elif tool_name == "get_unique_customers":
+            value = format_integer(result["unique_customers"])
+            responses.append(f"O total de clientes únicos{scope} foi de {value}.")
+
+        elif tool_name == "get_average_revenue_per_customer":
+            value = format_currency(result["average_revenue_per_customer"])
+            responses.append(f"A receita média por cliente{scope} foi de {value}.")
+
+        elif tool_name == "get_cancellation_rate":
+            value = f"{float(result['cancellation_rate_pct']):.2f}".replace(".", ",")
+            responses.append(f"A taxa de cancelamento{scope} foi de {value}%.")
+
+        elif tool_name == "get_monthly_revenue":
+            monthly = result["monthly_revenue"]
+
+            if not monthly:
+                responses.append(f"Não há receita mensal disponível{scope}.")
+                continue
+
+            lines = [f"- {item['month']}: {format_currency(item['revenue'])}" for item in monthly]
+            responses.append(f"Receita mensal{scope}:\n" + "\n".join(lines))
+
+    return "\n\n".join(responses)
+
+
 class DataPilotAgent:
     """Agente que usa tool calling via OpenRouter mantendo o cálculo em Python."""
 
@@ -322,6 +374,8 @@ class DataPilotAgent:
                 )
             assistant_msg = extract_response_message(first_response)
 
+            tool_results: list[tuple[str, dict]] = []
+
             tool_calls = getattr(assistant_msg, "tool_calls", None) or []
 
             validation_error = validate_tool_calls(tool_calls)
@@ -383,6 +437,8 @@ class DataPilotAgent:
                     arguments_json=tc.function.arguments,
                     registry=self.registry,
                 )
+
+                tool_results.append((tc.function.name, result))
 
                 if "error" in result:
                     logger.warning(
@@ -464,6 +520,16 @@ class DataPilotAgent:
             if not isinstance(final_content, str) or not final_content.strip():
                 logger.warning("O serviço de IA retornou uma resposta final vazia ou inválida.")
                 return "Não consegui identificar uma resposta válida do serviço de IA."
+
+            if must_use_tools:
+                formatted_response = format_tool_results(tool_results)
+
+                if not formatted_response:
+                    self.last_status = "error"
+                    return "Não foi possível formatar os resultados das métricas."
+
+                self.last_status = "success"
+                return formatted_response
 
             self.last_status = "success"
             return final_content.strip()
