@@ -11,6 +11,32 @@ def _format_brl(value: float) -> str:
     return f"R$ {formatted}"
 
 
+def _format_integer(value: int) -> str:
+    """Formata números inteiros no padrão brasileiro."""
+    return f"{value:,}".replace(",", ".")
+
+
+def _format_month_label(month: str) -> str:
+    """Formata o mês no padrão abreviado brasileiro."""
+    month_names = {
+        "01": "jan",
+        "02": "fev",
+        "03": "mar",
+        "04": "abr",
+        "05": "mai",
+        "06": "jun",
+        "07": "jul",
+        "08": "ago",
+        "09": "set",
+        "10": "out",
+        "11": "nov",
+        "12": "dez",
+    }
+
+    year, month_number = month.split("-")
+    return f"{month_names[month_number]}/{year}"
+
+
 def render_dashboard(df: pd.DataFrame, category_col: str = "category") -> None:
     """Renderiza os cards de métricas, filtro de categoria e gráfico mensal no Plotly."""
     st.subheader("Painel de Vendas")
@@ -53,7 +79,7 @@ def render_dashboard(df: pd.DataFrame, category_col: str = "category") -> None:
 
     col1, col2, col3 = st.columns(3)
     col1.metric("Receita Total", _format_brl(rev))
-    col2.metric("Pedidos Concluídos", f"{orders}")
+    col2.metric("Pedidos Concluídos", _format_integer(orders))
     ticket_label = (
         "Ticket Médio Geral" if category_arg is None else "Receita Média / Pedido na Categoria"
     )
@@ -61,7 +87,7 @@ def render_dashboard(df: pd.DataFrame, category_col: str = "category") -> None:
     col3.metric(ticket_label, _format_brl(ticket))
 
     col4, col5, col6 = st.columns(3)
-    col4.metric("Clientes Únicos", f"{customers}")
+    col4.metric("Clientes Únicos", _format_integer(customers))
     col5.metric("Taxa de Cancelamento", f"{cancel_rate:.2f}%".replace(".", ","))
     col6.metric("Receita Média / Cliente", _format_brl(avg_rev_customer))
 
@@ -73,16 +99,19 @@ def render_dashboard(df: pd.DataFrame, category_col: str = "category") -> None:
         st.info("Não há dados de receita mensal disponíveis para o filtro selecionado.")
         return
 
+    monthly_df["month_label"] = monthly_df["month"].apply(_format_month_label)
+
     fig = px.bar(
         monthly_df,
-        x="month",
+        x="month_label",
         y="revenue",
-        labels={"month": "Mês", "revenue": "Receita (R$)"},
+        labels={"month_label": "Mês", "revenue": "Receita (R$)"},
         title=f"Receita por Mês — Categoria: {selected_category}",
     )
     fig.update_layout(
         xaxis_type="category",
         yaxis_tickprefix="R$ ",
         yaxis_tickformat=",.2f",
+        separators=",.",
     )
-    st.plotly_chart(fig, use_container_width=True)
+    st.plotly_chart(fig, width="stretch")
