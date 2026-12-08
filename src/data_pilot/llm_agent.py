@@ -92,6 +92,42 @@ def requires_data_tool(user_message: str) -> bool:
     return bool(words & DATA_KEYWORDS)
 
 
+def is_forecast_question(user_message: str) -> bool:
+    """Identifica perguntas sobre previsões e projeções futuras."""
+
+    normalized = unicodedata.normalize("NFKD", user_message.casefold())
+    normalized = "".join(char for char in normalized if not unicodedata.combining(char))
+
+    words = set(re.findall(r"\w+", normalized))
+
+    forecast_keywords = {
+        "previsao",
+        "prever",
+        "previsto",
+        "projecao",
+        "projetar",
+        "projetado",
+        "estimativa",
+        "estimar",
+        "futuro",
+        "futura",
+        "futuras",
+        "proximo",
+        "proxima",
+    }
+
+    future_phrases = (
+        {"ano", "vem"},
+        {"vai", "faturar"},
+        {"vai", "vender"},
+        {"sera"},
+    )
+
+    return bool(words & forecast_keywords) or any(
+        phrase.issubset(words) for phrase in future_phrases
+    )
+
+
 def extract_response_message(response: object):
     """Extrai a mensagem da resposta da API, validando sua estrutura."""
 
@@ -322,6 +358,14 @@ class DataPilotAgent:
                 f"Sua pergunta ultrapassou o limite de "
                 f"{MAX_MESSAGE_LENGTH} caracteres. "
                 "Resuma sua pergunta e tente novamente."
+            )
+
+        if is_forecast_question(message):
+            self.last_status = "rejected"
+            return (
+                "O Data Pilot ainda não possui um modelo de previsão de vendas. "
+                "Atualmente, posso analisar os dados históricos e apresentar "
+                "métricas realizadas, mas não estimar resultados futuros."
             )
 
         must_use_tools = requires_data_tool(message)

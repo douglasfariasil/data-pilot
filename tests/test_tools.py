@@ -2,6 +2,7 @@ import json
 import logging
 
 import pandas as pd
+import pytest
 
 from data_pilot.logging_config import request_id_context
 from data_pilot.tools import (
@@ -198,3 +199,17 @@ def test_execute_tool_does_not_log_exception_message(caplog):
     assert "error_type=RuntimeError" in caplog.text
     assert "informacao-confidencial" not in caplog.text
     assert output == {"error": "Não foi possível executar a ferramenta solicitada."}
+
+
+@pytest.mark.parametrize(
+    "category",
+    ["None", "none", "NULL", "null", "", "   "],
+)
+def test_execute_tool_normalizes_empty_category(category: str) -> None:
+    registry = {"probe": lambda category=None: {"category": category}}
+
+    arguments = json.dumps({"category": category})
+
+    output = execute_tool_call("probe", arguments, registry)
+
+    assert output == {"category": None}

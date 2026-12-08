@@ -237,13 +237,17 @@ def execute_tool_call(
         if category is not None and not isinstance(category, str):
             return {"error": "O argumento category deve ser um texto ou null."}
 
-        if category is not None:
+        if isinstance(category, str):
             category = category.strip()
 
-            if len(category) > MAX_CATEGORY_LENGTH:
+            if category.casefold() in {"", "none", "null"}:
+                category = None
+
+            elif len(category) > MAX_CATEGORY_LENGTH:
                 return {"error": "O argumento category ultrapassou o limite permitido."}
 
-            args = {"category": category or None}
+        if category is not None:
+            args = {"category": category}
         else:
             args = {}
 

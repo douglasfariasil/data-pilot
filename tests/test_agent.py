@@ -15,6 +15,7 @@ from data_pilot.llm_agent import (
     MAX_TOOL_RESULT_BYTES,
     DataPilotAgent,
     format_tool_results,
+    is_forecast_question,
     requires_data_tool,
     serialize_tool_result,
     validate_tool_calls,
@@ -1165,3 +1166,47 @@ def test_format_tool_results_monthly_revenue() -> None:
 
     assert "2026-01: R$ 200,00" in answer
     assert "2026-02: R$ 400,00" in answer
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Qual é a previsão do faturamento?",
+        "Qual será o faturamento no próximo ano?",
+        "Quanto a Olist vai faturar?",
+        "Faça uma projeção das vendas futuras.",
+        "Qual a estimativa de receita para o ano que vem?",
+    ],
+)
+def test_identifies_forecast_questions(question: str) -> None:
+    assert is_forecast_question(question) is True
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Qual foi o faturamento?",
+        "Quanto vendemos no ano passado?",
+        "Qual foi a receita mensal?",
+        "Mostre a evolução do faturamento.",
+    ],
+)
+def test_does_not_identify_historical_questions_as_forecasts(
+    question: str,
+) -> None:
+    assert is_forecast_question(question) is False
+
+
+def test_agent_rejects_forecast_without_calling_api(
+    agent: DataPilotAgent,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def fail_if_called():
+        pytest.fail("A API não deveria ser chamada para uma previsão não suportada.")
+
+    monkeypatch.setattr(agent, "_build_client", fail_if_called)
+
+    answer = agent.ask("Qual será o faturamento no próximo ano?")
+
+    assert "não possui um modelo de previsão" in answer
+    assert agent.last_status == "rejected"
